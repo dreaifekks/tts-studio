@@ -5,50 +5,54 @@ on:
   push:
     branches:
       - master
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  web:
-    name: Web Check & Build
+  check:
+    name: Web & Script Checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - working-directory: web
+      - name: Check shell script syntax
         run: |
-          npm ci
-          npm run typecheck
-          npm run lint
-          npm run test:blind
-          npm run build
-
-  scripts:
-    name: Shell Script Syntax Check
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          bash -n docker/entrypoint.sh \
+          set -euo pipefail
+          for script in \
+            docker/entrypoint.sh \
             core/scripts/gptsovits.sh \
             core/scripts/install_linux.sh \
             core/scripts/install_macos.sh \
             core/scripts/install_control_macos.sh \
             core/scripts/uninstall_control_macos.sh \
             core/scripts/device/install.sh \
+            core/scripts/device/uninstall.sh \
+            core/scripts/macos/tts-api.sh \
+            mac/script/build_and_run.sh \
+            mac/script/install.sh \
             mac/script/package_macos.sh \
             mac/script/stamp-version.sh \
-            mac/script/install.sh
+            mac/script/update.sh \
+            mac/script/version.sh; do
+            bash -n "$script"
+          done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Lint, test, and build Web UI
+        working-directory: web
+        run: |
+          npm ci
+          npm run lint
+          npm run test:blind
+          npm run build

@@ -10,6 +10,10 @@ on:
         description: "Push Docker images to GHCR on manual run"
         type: boolean
         default: false
+      skip_docker:
+        description: "Skip Docker builds on manual DMG-only run"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -112,6 +116,7 @@ jobs:
 
   build-docker:
     name: Build Docker (${{ matrix.variant }})
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_docker) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -163,8 +168,20 @@ jobs:
             tags="${tags}"$'\n'"${image}:${ALIAS_TAG}"
           fi
 
+          prev_tag="$(git describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' --abbrev=0 HEAD~1 2>/dev/null || true)"
+          prev_base=""
+          docker_inputs_unchanged="false"
+          if [[ -n "$prev_tag" ]]; then
+            prev_base="${image}:${prev_tag}${TAG_SUFFIX}"
+            if git diff --quiet "${prev_tag}"..HEAD -- Dockerfile .dockerignore docker core web api; then
+              docker_inputs_unchanged="true"
+            fi
+          fi
+
           echo "version=${ver}" >>"$GITHUB_OUTPUT"
           echo "push=${should_push}" >>"$GITHUB_OUTPUT"
+          echo "prev_base=${prev_base}" >>"$GITHUB_OUTPUT"
+          echo "docker_inputs_unchanged=${docker_inputs_unchanged}" >>"$GITHUB_OUTPUT"
           {
             echo "tags<<EOF"
             printf '%s\n' "$tags"
@@ -174,15 +191,6 @@ jobs:
           TAG_SUFFIX: ${{ matrix.tag_suffix }}
           LATEST_TAG: ${{ matrix.latest_tag }}
           ALIAS_TAG: ${{ matrix.alias_tag }}
-
-      - name: Free runner disk space
-        if: matrix.variant == 'cuda'
-        shell: bash
-        run: |
-          df -h /
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
-          docker system prune -af || true
-          df -h /
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -195,7 +203,76 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Determine Docker build mode
+        id: mode
+        shell: bash
+        run: |
+          set -euo pipefail
+          retag="false"
+          if [[ "${SHOULD_PUSH}" == "true" && "${DOCKER_INPUTS_UNCHANGED}" == "true" && -n "${PREV_BASE}" ]]; then
+            if docker buildx imagetools inspect "${PREV_BASE}" >/dev/null 2>&1; then
+              retag="true"
+            fi
+          fi
+          echo "retag=${retag}" >>"$GITHUB_OUTPUT"
+          if [[ "${retag}" == "true" ]]; then
+            cat <<'DOCKERFILE' >"$RUNNER_TEMP/Dockerfile.retag"
+          # syntax=docker/dockerfile:1.7
+          ARG BASE_IMAGE
+          FROM node:22-slim AS web-builder
+          ARG TTS_VERSION=0.2.0
+          WORKDIR /src/web
+          COPY web/package.json web/package-lock.json ./
+          RUN npm ci
+          COPY web/ ./
+          ENV TTS_STUDIO_VERSION=${TTS_VERSION}
+          RUN npm run build
+
+          FROM ${BASE_IMAGE}
+          ARG TTS_VERSION=0.2.0
+          COPY --from=web-builder /src/web/dist/ /app/web/dist/
+          RUN cd /app/core && \
+              git config user.name "TTS Studio" && \
+              git config user.email "noreply@tts-studio.local" && \
+              git tag -l 'v*' | xargs -r git tag -d && \
+              git tag -a "v${TTS_VERSION#v}" -m "TTS Studio v${TTS_VERSION#v}"
+          DOCKERFILE
+          fi
+        env:
+          SHOULD_PUSH: ${{ steps.meta.outputs.push }}
+          DOCKER_INPUTS_UNCHANGED: ${{ steps.meta.outputs.docker_inputs_unchanged }}
+          PREV_BASE: ${{ steps.meta.outputs.prev_base }}
+
+      - name: Free runner disk space
+        if: matrix.variant == 'cuda' && steps.mode.outputs.retag != 'true'
+        shell: bash
+        run: |
+          df -h /
+          for dir in /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost; do
+            sudo rm -rf "$dir" &
+          done
+          wait
+          docker system prune -af || true
+          df -h /
+
+      - name: Fast-layer release image from previous GHCR tag (no Docker input changes)
+        if: steps.mode.outputs.retag == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ runner.temp }}/Dockerfile.retag
+          push: ${{ steps.meta.outputs.push == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          build-args: |
+            BASE_IMAGE=${{ steps.meta.outputs.prev_base }}
+            TTS_VERSION=${{ steps.meta.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.licenses=Apache-2.0
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+
       - name: Build and push image
+        if: steps.mode.outputs.retag != 'true'
         uses: docker/build-push-action@v6
         with:
           context: .
