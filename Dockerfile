@@ -13,7 +13,6 @@ FROM ubuntu:24.04 AS runtime
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 ARG TORCH=cu128
 ARG INCLUDE_V5=1
-ARG TTS_VERSION=0.2.0
 ENV DEBIAN_FRONTEND=noninteractive \
     UV_NO_CACHE=1
 
@@ -30,6 +29,23 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
+COPY core/scripts/install_linux.sh core/scripts/gptsovits.sh /tmp/core-bootstrap/scripts/
+COPY core/patches/gptsovits-bf81cdb.patch /tmp/core-bootstrap/patches/
+COPY core/requirements/linux-cu128.lock.txt core/requirements/linux-cpu.lock.txt /tmp/core-bootstrap/requirements/
+
+RUN ENGINES="v2pro,v2proplus"; \
+    if [ "${INCLUDE_V5}" = "1" ]; then ENGINES="${ENGINES},v5turbo"; fi; \
+    GSV_ROOT=/opt/GPT-SoVITS \
+    GSV_V5_ROOT=/opt/GPT-SoVITS-v5 \
+    TORCH="${TORCH}" \
+    ENGINES="${ENGINES}" \
+    PRETRAINED=skip \
+    STEPS=venv,pth,nltk \
+    SKIP_CHECK=1 \
+      bash /tmp/core-bootstrap/scripts/install_linux.sh && \
+    rm -rf /tmp/core-bootstrap /tmp/uv-cache
+
+ARG TTS_VERSION=0.2.0
 WORKDIR /app
 COPY core/ /app/core/
 COPY --from=web-builder /src/web/dist/ /app/web/dist/
@@ -44,18 +60,6 @@ RUN cd /app/core && \
     git add -A && \
     git commit -q -m "TTS Studio ${TTS_VERSION}" && \
     git tag -a "v${TTS_VERSION#v}" -m "TTS Studio v${TTS_VERSION#v}"
-
-RUN     ENGINES="v2pro,v2proplus"; \
-    if [ "${INCLUDE_V5}" = "1" ]; then ENGINES="${ENGINES},v5turbo"; fi; \
-    GSV_ROOT=/opt/GPT-SoVITS \
-    GSV_V5_ROOT=/opt/GPT-SoVITS-v5 \
-    TORCH="${TORCH}" \
-    ENGINES="${ENGINES}" \
-    PRETRAINED=skip \
-    STEPS=venv,pth,nltk \
-    SKIP_CHECK=1 \
-      bash /app/core/scripts/install_linux.sh && \
-    rm -rf /tmp/uv-cache
 
 ENV TTSAPI_HOST=0.0.0.0 \
     TTSAPI_PORT=9880 \
