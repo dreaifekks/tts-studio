@@ -20,6 +20,8 @@ TTS_CORE=http://127.0.0.1:9990 npm run dev
 
 连接真实主控时，生成、评价与编辑操作会写入该主控的资料库。开发时可使用独立的 Core 和测试资料库。
 
+无后端离线预览模式：打开 `http://localhost:5173/ui/?preview=1`，页面会使用内存中的演示数据与静音 WAV 音频，不发出网络 API 请求。
+
 ## 构建
 
 ```sh
@@ -43,6 +45,7 @@ npm run build
 ## 测试
 
 ```sh
+npm test
 npm run test:blind
 npx playwright install chromium
 ```
@@ -57,7 +60,8 @@ node e2e/planner.mjs
 node e2e/races.mjs
 node e2e/lan-wizard.mjs
 node e2e/cloud-wizard.mjs
-node e2e/stage4.mjs
+node e2e/composer-prefs.mjs
+node e2e/works-and-training.mjs
 ```
 
-脚本默认访问 `http://127.0.0.1:5173/ui/`，也可将其他本地开发地址作为第一个参数。
+面向真实 Core 的验收脚本位于 `e2e/live/`（`models-eval.mjs`、`blind.mjs`）。脚本默认访问 `http://127.0.0.1:5173/ui/`，也可将其他本地开发地址作为第一个参数。

@@ -1,8 +1,8 @@
 // 「在哪跑」：每个表单一个 planner。「更改」选的设备、确认窗里点的批准都只对那一次提交生效（同 Mac 的 TaskPlanner）。
 import { create } from 'zustand'
-import { ApiError, sendJSON } from './api/client'
-import type { Plan, PlanCandidate, SweepGroup, SweepPlan } from './api/types'
-import { computeFailure, displayUnits, unavailableReason } from './display'
+import { ApiError, sendJSON } from './api/client.ts'
+import type { Plan, PlanCandidate, SweepGroup, SweepPlan } from './api/types.ts'
+import { computeFailure, displayUnits, unavailableReason } from './display.ts'
 
 export type PlannerId = 'gen' | 'compare' | 'eval' | 'blind' | 'train' | 'sweep' | 'work' | 'blindgen'
 

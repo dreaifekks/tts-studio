@@ -1,5 +1,5 @@
 // 界面上的叫法和取整（design.md 第 12 节）：和 Mac 的 ComputeModels.swift / StudioModels.swift 同一套。
-import type { ComputeDevice, EngineSpeed, ModelVersion, PlanCandidate, WeightEntry } from './api/types'
+import type { ComputeDevice, EngineSpeed, ModelVersion, PlanCandidate, WeightEntry } from './api/types.ts'
 
 export const ENGINE_ORDER = ['v2proplus', 'v2pro', 'v4', 'v5turbo', 'v5dev', 'v3', 'v2', 'v1'] as const
 const ENGINE_RANK = new Map<string, number>(ENGINE_ORDER.map((e, i) => [e, i]))

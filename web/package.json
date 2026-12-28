@@ -7,6 +7,7 @@
     "gen:api": "openapi-typescript ../api/openapi.json -o src/api/schema.d.ts",
     "dev": "vite",
     "typecheck": "tsc -b",
+    "test": "node --experimental-strip-types --test e2e/blind-title.test.ts tests/*.test.ts",
     "test:blind": "node --experimental-strip-types --test e2e/blind-title.test.ts",
     "build": "tsc -b && vite build",
     "lint": "oxlint src",

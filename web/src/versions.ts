@@ -1,8 +1,8 @@
 import { create } from 'zustand'
-import { getJSON } from './api/client'
-import type { SystemVersions } from './api/types'
+import { getJSON } from './api/client.ts'
+import type { SystemVersions } from './api/types.ts'
 
-export const webVersion: string = __TTS_VERSION__
+export const webVersion: string = typeof __TTS_VERSION__ !== 'undefined' ? __TTS_VERSION__ : 'dev'
 
 /**
  * latest 是否比 current 新。开发构建（0.1.3-dev+<sha>）是 0.1.3 之后的提交，和 0.1.3 同一个基础版本时不算旧。

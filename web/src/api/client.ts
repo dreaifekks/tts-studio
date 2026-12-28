@@ -1,4 +1,9 @@
-import type { Health, Job, Plan } from './types'
+import type { Health, Job, Plan } from './types.ts'
+
+export function isPreviewMode(): boolean {
+  if (typeof window === 'undefined') return false
+  return new URLSearchParams(window.location.search).get('preview') === '1'
+}
 
 export class ApiError extends Error {
   status: number
@@ -75,6 +80,12 @@ export interface RequestOptions {
 /** 503（训练中推理暂停）按 Retry-After 等待后重试；其余错误直接抛出。 */
 export async function request(path: string, opts: RequestOptions = {}): Promise<Response> {
   const { method = 'GET', query, json, form, signal, retry503 = true, retrySignal = signal } = opts
+  if (isPreviewMode()) {
+    const { getPreviewRuntime } = await import('../preview/index.ts')
+    const res = await getPreviewRuntime().handleRequest(path, { method, query, json, form, signal })
+    if (res.ok) return res
+    throw await parseError(res)
+  }
   const headers: Record<string, string> = {}
   if (json !== undefined) headers['Content-Type'] = 'application/json'
   const body = json !== undefined ? JSON.stringify(json) : form
@@ -145,6 +156,10 @@ export class SSEParser {
 
 /** 按 Job ID 跟踪到终态；断线后 GET 快照再重连，从不重新 POST 创建任务。 */
 export async function follow(initial: Job, update: (job: Job) => Promise<void> | void, signal?: AbortSignal): Promise<Job> {
+  if (isPreviewMode()) {
+    const { getPreviewRuntime } = await import('../preview/index.ts')
+    return getPreviewRuntime().followJob(initial, update, signal)
+  }
   let job = initial
   await update(job)
   while (isActive(job)) {

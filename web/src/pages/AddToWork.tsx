@@ -18,11 +18,16 @@ export function AddToWork({ item, onClose }: { item: AudioItem; onClose: () => v
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => { loadWorks().catch((e) => setError(String(e.message ?? e))) }, [])
-  useEffect(() => {
+  const handleWorkChange = (nextId: string) => {
+    setWorkId(nextId)
     setLineId('')
     setTarget(null)
-    if (!workId) { setMode('新建一行'); return }
+    if (!nextId) setMode('新建一行')
+  }
+
+  useEffect(() => { loadWorks().catch((e) => setError(String(e.message ?? e))) }, [])
+  useEffect(() => {
+    if (!workId) return
     let cancelled = false
     // 当前已打开的作品用包含未保存编辑的本地行列表
     const s = useStore.getState()
@@ -50,7 +55,7 @@ export function AddToWork({ item, onClose }: { item: AudioItem; onClose: () => v
       <div className="stack">
         <div className="muted clamp3">{item.text}</div>
         <Select label="作品" value={workId}
-          options={[{ value: '', label: '新建作品' }, ...works.map((w) => ({ value: w.id, label: w.title }))]} onChange={setWorkId} />
+          options={[{ value: '', label: '新建作品' }, ...works.map((w) => ({ value: w.id, label: w.title }))]} onChange={handleWorkChange} />
         {!workId && <label className="field"><span>新作品名称</span><input value={title} onChange={(e) => setTitle(e.target.value)} /></label>}
         <Segmented label="加到哪一行" value={mode} disabled={!workId} onChange={setMode}
           options={(['新建一行', '挂到已有行'] as Mode[]).map((m) => ({ value: m, label: m }))} />
