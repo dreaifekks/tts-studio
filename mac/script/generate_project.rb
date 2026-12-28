@@ -4,7 +4,7 @@ project = Xcodeproj::Project.new(File.join(root, 'TTSStudio.xcodeproj'))
 project.root_object.development_region = 'zh-Hans'
 project.root_object.known_regions = ['zh-Hans', 'Base']
 target = project.new_target(:application, 'TTSStudio', :osx, '27.0')
-%w[App Models Services Stores Views Support].each do |dir|
+%w[App Models Services Stores Views].each do |dir|
   group = project.main_group.new_group(dir, dir)
   Dir.glob(File.join(root, dir, '*')).sort.each do |file|
     ref = group.new_file(File.basename(file))
@@ -51,5 +51,5 @@ scheme.add_build_target(target)
 scheme.set_launch_target(target)
 scheme.add_test_target(unit)
 scheme.test_action.should_use_launch_scheme_args_env = false
-scheme.test_action.environment_variables = Xcodeproj::XCScheme::EnvironmentVariables.new([{key: 'TTS_LIVE_ACCEPTANCE', value: '$(TTS_LIVE_ACCEPTANCE)', enabled: true}])
+scheme.test_action.environment_variables = Xcodeproj::XCScheme::EnvironmentVariables.new([{key: 'TTS_ACCEPTANCE_PORT', value: '$(TTS_ACCEPTANCE_PORT)', enabled: true}, {key: 'TTS_LIVE_ACCEPTANCE', value: '$(TTS_LIVE_ACCEPTANCE)', enabled: true}])
 scheme.save_as(project.path, 'TTSStudio', true)

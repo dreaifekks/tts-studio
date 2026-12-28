@@ -45,53 +45,53 @@ private final class Stage2Protocol: URLProtocol, @unchecked Sendable {
         }
         let value: String
         switch path {
-        case "/library": value = Stage2Fixtures.library
-        case "/system/info": value = Stage2Fixtures.systemInfo
+        case "/library": value = StudioFixtures.library
+        case "/system/info": value = StudioFixtures.systemInfo
         case let versionPath where versionPath.hasPrefix("/characters/") && versionPath.hasSuffix("/versions"):
-            value = host == "empty-version.fixture" ? "[]" : (versionPath.contains("/bob/") ? Stage2Fixtures.versions.replacingOccurrences(of: "11 月训练", with: "bob的训练") : Stage2Fixtures.versions)
-        case "/refs": value = Stage2Fixtures.refs
-        case "/eval-sets": value = Stage2Fixtures.evalSets
-        case "/models": value = Stage2Fixtures.models
+            value = host == "empty-version.fixture" ? "[]" : (versionPath.contains("/bob/") ? StudioFixtures.versions.replacingOccurrences(of: "11 月训练", with: "bob的训练") : StudioFixtures.versions)
+        case "/refs": value = StudioFixtures.refs
+        case "/eval-sets": value = StudioFixtures.evalSets
+        case "/models": value = StudioFixtures.models
         case "/jobs": value = #"{"jobs":[],"total":0}"#
         case "/compute":
             if host == "empty.fixture" {
-                var obj = try! JSONSerialization.jsonObject(with: Data(Stage2Fixtures.compute.utf8)) as! [String: Any]
+                var obj = try! JSONSerialization.jsonObject(with: Data(StudioFixtures.compute.utf8)) as! [String: Any]
                 obj["devices"] = []
                 value = String(decoding: try! JSONSerialization.data(withJSONObject: obj), as: UTF8.self)
             } else if host == "empty-version.fixture" {
-                var obj = try! JSONSerialization.jsonObject(with: Data(Stage2Fixtures.compute.utf8)) as! [String: Any]
+                var obj = try! JSONSerialization.jsonObject(with: Data(StudioFixtures.compute.utf8)) as! [String: Any]
                 var devices = obj["devices"] as! [[String: Any]]
                 for i in devices.indices where devices[i]["type"] as? String != "cloud" { devices[i]["status"] = "paused" }
                 obj["devices"] = devices
                 value = String(decoding: try! JSONSerialization.data(withJSONObject: obj), as: UTF8.self)
-            } else { value = Stage2Fixtures.compute }
+            } else { value = StudioFixtures.compute }
         case "/cloud":
             if host == "empty.fixture" {
-                var cloud = try! JSONDecoder().decode(CloudInfo.self, from: Data(Stage2Fixtures.cloud.utf8))
+                var cloud = try! JSONDecoder().decode(CloudInfo.self, from: Data(StudioFixtures.cloud.utf8))
                 cloud.installed = false; cloud.accounts = []; cloud.total_balance = 0; cloud.month_used_estimate = 0; cloud.usage_monthly = []
                 for i in cloud.gpus.indices { cloud.gpus[i].available = false; cloud.gpus[i].account_count = 0; cloud.gpus[i].hours_left = nil; cloud.gpus[i].reason = "没有装云端 GPU 组件" }
                 value = String(decoding: try! JSONEncoder().encode(cloud), as: UTF8.self)
             } else if host == "account-state.fixture" {
-                var cloud = try! JSONDecoder().decode(CloudInfo.self, from: Data(Stage2Fixtures.cloud.utf8))
+                var cloud = try! JSONDecoder().decode(CloudInfo.self, from: Data(StudioFixtures.cloud.utf8))
                 for i in cloud.accounts.indices { cloud.accounts[i].disabled = Self.accountState.value(cloud.accounts[i].id) }
                 cloud.total_balance = cloud.accounts.filter { !$0.disabled }.reduce(0) { $0 + ($1.balance ?? 0) }
                 value = String(decoding: try! JSONEncoder().encode(cloud), as: UTF8.self)
             } else if host == "remove-failure.fixture" {
-                var cloud = try! JSONDecoder().decode(CloudInfo.self, from: Data(Stage2Fixtures.cloud.utf8))
+                var cloud = try! JSONDecoder().decode(CloudInfo.self, from: Data(StudioFixtures.cloud.utf8))
                 cloud.accounts[0].disabled = true; cloud.total_balance = 1240
                 value = String(decoding: try! JSONEncoder().encode(cloud), as: UTF8.self)
-            } else { value = Stage2Fixtures.cloud }
+            } else { value = StudioFixtures.cloud }
         case "/plan":
             let fields = body()
-            var plan = try! JSONDecoder().decode(ComputePlan.self, from: Data((fields["kind"] as? String == "gen" ? Stage2Fixtures.generationPlan : Stage2Fixtures.plan).utf8))
+            var plan = try! JSONDecoder().decode(ComputePlan.self, from: Data((fields["kind"] as? String == "gen" ? StudioFixtures.generationPlan : StudioFixtures.plan).utf8))
             if ["gen", "eval"].contains(fields["kind"] as? String ?? "") {
-                if fields["kind"] as? String == "eval" { plan = try! JSONDecoder().decode(ComputePlan.self, from: Data(Stage2Fixtures.generationPlan.utf8)) }
+                if fields["kind"] as? String == "eval" { plan = try! JSONDecoder().decode(ComputePlan.self, from: Data(StudioFixtures.generationPlan.utf8)) }
                 let items = fields["items"] as? Int ?? 1
                 let parts: [(String, Int)]
                 if let engines = fields["engines"] as? [String] { parts = engines.map { ($0, items) } }
                 else if let values = fields["parts"] as? [[String: Any]] { parts = values.map { ($0["engine"] as! String, $0["items"] as! Int) } }
                 else { parts = [(fields["engine"] as? String ?? "v2pro", items)] }
-                let devices = try! JSONDecoder().decode(ComputeList.self, from: Data(Stage2Fixtures.compute.utf8)).devices
+                let devices = try! JSONDecoder().decode(ComputeList.self, from: Data(StudioFixtures.compute.utf8)).devices
                 for i in plan.candidates.indices {
                     let candidate = plan.candidates[i]
                     if let device = devices.first(where: { $0.id == candidate.device }) {
@@ -100,7 +100,7 @@ private final class Stage2Protocol: URLProtocol, @unchecked Sendable {
                         let queue = candidate.type == "lan" ? 165 : 0
                         plan.candidates[i].seconds = Int(work.rounded()) + prep + queue
                         if candidate.type == "cloud", let gpu = candidate.gpu {
-                            let cloud = try! JSONDecoder().decode(CloudInfo.self, from: Data(Stage2Fixtures.cloud.utf8))
+                            let cloud = try! JSONDecoder().decode(CloudInfo.self, from: Data(StudioFixtures.cloud.utf8))
                             let rate = cloud.gpus.first { $0.gpu == gpu }!.units_per_hour!
                             plan.candidates[i].units = (max(0.25, Double(plan.candidates[i].seconds!) / 3600 * rate) * 100).rounded() / 100
                         }
@@ -128,7 +128,7 @@ private final class Stage2Protocol: URLProtocol, @unchecked Sendable {
             value = String(decoding: try! JSONEncoder().encode(plan), as: UTF8.self)
         case "/system/versions": value = #"{"studio":{"current":"0.1.3","latest":"0.1.3","notes_url":null},"core":{"current":"0.1.3"}}"#
         case "/weights":
-            var list = try! JSONDecoder().decode(WeightList.self, from: Data(Stage2Fixtures.weights.utf8))
+            var list = try! JSONDecoder().decode(WeightList.self, from: Data(StudioFixtures.weights.utf8))
             if host == "round5.fixture" {
                 for i in list.weights.indices {
                     list.weights[i].display_name = nil
@@ -233,7 +233,7 @@ private final class Stage6LiveProtocol: URLProtocol, @unchecked Sendable {
 
 private let stageAcceptancePort = Int(ProcessInfo.processInfo.environment["TTS_ACCEPTANCE_PORT"] ?? "") ?? 9983
 
-final class Stage2AcceptanceTests: XCTestCase {
+final class AcceptanceScreenTests: XCTestCase {
     private let output = FileManager.default.temporaryDirectory.appending(path: "tts-studio-screens-\(UUID().uuidString)")
     @MainActor private func store(mock: Bool, host: String = "fixture") -> StudioStore {
         let defaults = UserDefaults(suiteName: "stage2-render-\(UUID().uuidString)")!
@@ -301,7 +301,7 @@ final class Stage2AcceptanceTests: XCTestCase {
         let gpu = try XCTUnwrap(studio.compute.cloud?.gpus.first { $0.gpu == "L4" })
         try await capture("mock-gpu-models", size: CGSize(width: 960, height: 560), studio: studio, view: CloudGPURow(gpu: gpu, expanded: true).padding(24))
         let planner = TaskPlanner()
-        planner.confirmation = try JSONDecoder().decode(ComputePlan.self, from: Data(Stage2Fixtures.plan.utf8))
+        planner.confirmation = try JSONDecoder().decode(ComputePlan.self, from: Data(StudioFixtures.plan.utf8))
         planner.confirmationDevice = "colab-L4"; planner.previewEngine = "v4"; planner.previewKind = "train"; planner.taskSummary = "训练 alice · v4（800 句）"
         try await capture("mock-confirmation", size: CGSize(width: 760, height: 540), studio: studio, view: ComputeConfirmation(planner: planner, action: "训练"))
         planner.confirmationDevice = "colab-T4"
@@ -341,7 +341,7 @@ final class Stage2AcceptanceTests: XCTestCase {
         try await capture("mock-client-cloud", size: CGSize(width: 960, height: 760), studio: studio, view: CloudSettingsView())
         try await capture("mock-client-accounts", size: CGSize(width: 960, height: 700), studio: studio, view: CloudSettingsView(initialPerspective: "account"))
         studio.connection.role = "control"
-        studio.compute.library = try JSONDecoder().decode(LibraryInfo.self, from: Data(Stage2Fixtures.library.replacingOccurrences(of: "\"selected\":true", with: "\"selected\":false").utf8))
+        studio.compute.library = try JSONDecoder().decode(LibraryInfo.self, from: Data(StudioFixtures.library.replacingOccurrences(of: "\"selected\":true", with: "\"selected\":false").utf8))
         try await capture("mock-library-empty", size: CGSize(width: 960, height: 420), studio: studio, view: LibrarySettingsView())
         let empty = await prepareMock(host: "empty.fixture")
         try await capture("mock-no-devices", size: CGSize(width: 960, height: 670), studio: empty, view: ComputeSettingsView())
@@ -702,7 +702,7 @@ final class Stage2AcceptanceTests: XCTestCase {
 
 }
 
-extension Stage2AcceptanceTests {
+extension AcceptanceScreenTests {
     @MainActor func testStage3ComputeWizardScreens() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["TTS_LIVE_ACCEPTANCE"] == "compute-wizard", "Opt-in stage 3 mock screens")
         let studio = await prepareMock()
@@ -751,7 +751,7 @@ extension Stage2AcceptanceTests {
     }
 }
 
-extension Stage2AcceptanceTests {
+extension AcceptanceScreenTests {
     @MainActor func testStage4ReviewScreens() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["TTS_LIVE_ACCEPTANCE"] == "compute-round4", "Opt-in round4 mock renders")
         let studio = await prepareMock(host: "r4.fixture")
@@ -772,14 +772,14 @@ extension Stage2AcceptanceTests {
         manager.select("r4-blind"); try await manager.refresh()
         manager.regenerationPlanner.selected = device.id
         try await capture("mock-r4-blind-regeneration-selector", size: CGSize(width: 920, height: 380), studio: studio, view: BlindRegenerationControls(manager: manager, expanded: true).padding(24))
-        manager.regenerationPlanner.confirmation = try JSONDecoder().decode(ComputePlan.self, from: Data(Stage2Fixtures.plan.utf8))
+        manager.regenerationPlanner.confirmation = try JSONDecoder().decode(ComputePlan.self, from: Data(StudioFixtures.plan.utf8))
         manager.regenerationPlanner.confirmationDevice = "colab-L4"; manager.regenerationPlanner.taskSummary = "补生成（alice · 还有 2 题）"
         try await capture("mock-r4-blind-confirmation", size: CGSize(width: 780, height: 650), studio: studio, view: ComputeConfirmation(planner: manager.regenerationPlanner, action: "补生成", showSpeed: false))
         manager.select(nil)
         try await capture("mock-r4-blind-readable-title", size: CGSize(width: 1100, height: 750), studio: studio, view: BlindView())
         studio.work = Work(id: "r4-work", title: "试音对话", created: "", updated: "", lines: [WorkLine(id: "line", text: "おはよう。今日はいい天気だね。")])
         try await capture("mock-r4-work-selector", size: CGSize(width: 1450, height: 900), studio: studio, view: WorksView())
-        studio.workPlanner.confirmation = try JSONDecoder().decode(ComputePlan.self, from: Data(Stage2Fixtures.plan.utf8))
+        studio.workPlanner.confirmation = try JSONDecoder().decode(ComputePlan.self, from: Data(StudioFixtures.plan.utf8))
         studio.workPlanner.confirmationDevice = "colab-L4"; studio.workPlanner.taskSummary = "生成作品（试音对话 · 3 句 v2Pro）"
         try await capture("mock-r4-work-confirmation", size: CGSize(width: 780, height: 650), studio: studio, view: ComputeConfirmation(planner: studio.workPlanner, action: "生成"))
     }

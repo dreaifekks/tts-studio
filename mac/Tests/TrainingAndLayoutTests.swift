@@ -3,7 +3,7 @@ import SwiftUI
 @testable import TTSStudio
 
 /// Explicit modes only. Metadata mode does not submit inference or training.
-final class Round3AcceptanceTests: XCTestCase {
+final class TrainingAndLayoutTests: XCTestCase {
     private func emit(_ text: String) { FileHandle.standardOutput.write(Data((text + "\n").utf8)) }
     @MainActor private func window(studio: StudioStore) async throws -> NSWindow {
         await studio.loadInitial()
@@ -162,7 +162,7 @@ extension StudioPage {
     }
 }
 
-extension Round3AcceptanceTests {
+extension TrainingAndLayoutTests {
     @MainActor func testGPUAfterUserTraining() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["TTS_LIVE_ACCEPTANCE"] == "r3-gpu", "Explicit post-training GPU acceptance only")
         let studio = StudioStore.shared
@@ -270,7 +270,7 @@ extension Round3AcceptanceTests {
     }
 }
 
-extension Round3AcceptanceTests {
+extension TrainingAndLayoutTests {
     @MainActor func testWeightMetadataClearAndRestore() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["TTS_LIVE_ACCEPTANCE"] == "weight-clear", "Explicit metadata-clear acceptance only")
         let defaults = MemoryDefaults()
@@ -302,7 +302,7 @@ extension Round3AcceptanceTests {
     }
 }
 
-extension Round3AcceptanceTests {
+extension TrainingAndLayoutTests {
     @MainActor func testRound4FreshReleaseLayoutAndAudition() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["TTS_LIVE_ACCEPTANCE"] == "round4", "Explicit round-four fresh Release acceptance only")
         let studio = StudioStore.shared
