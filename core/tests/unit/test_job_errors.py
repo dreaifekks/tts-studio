@@ -20,7 +20,7 @@ from ttsapi.catalog import Catalog
 from ttsapi.compute import colab_jobs
 from ttsapi.compute.colab import ColabPool, RunState
 from ttsapi.compute.colab.cli import AllocationUnavailable, CliError, LoginRequired
-from ttsapi.compute.colab.test_colab import FakeCLI
+from colab_fakes import FakeCLI
 from ttsapi.library import sha256_of
 from ttsapi.models import ComboEval, Job, TrainRequest
 from ttsapi.refs import RefLibrary

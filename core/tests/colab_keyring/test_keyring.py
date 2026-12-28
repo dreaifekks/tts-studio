@@ -13,7 +13,10 @@ if importlib.util.find_spec("keyring") is None:
 
 from keyring.errors import KeyringLocked, PasswordDeleteError  # noqa: E402
 
-from .keyring_backend import AccountKeyring, forget  # noqa: E402
+_CORE = str(Path(__file__).resolve().parents[2])
+if _CORE not in sys.path:
+    sys.path.insert(0, _CORE)
+from ttsapi.compute.colab.keyring_backend import AccountKeyring, forget  # noqa: E402
 
 
 class IsolationTest(unittest.TestCase):
@@ -145,7 +148,7 @@ class ForgetTest(IsolationTest):
 
 class WorkerTest(unittest.TestCase):
     def test_login_staging(self):
-        from . import worker
+        from ttsapi.compute.colab import worker
         from contextlib import nullcontext
 
         for actual in ("wrong", "selected"):
@@ -183,7 +186,7 @@ class WorkerTest(unittest.TestCase):
                     self.assertIs(current[0], permanent)
 
     def test_release_checks_presence(self):
-        from .worker import release
+        from ttsapi.compute.colab.worker import release
 
         client, store = Mock(), Mock()
         target = Mock(endpoint="owned")
@@ -196,7 +199,7 @@ class WorkerTest(unittest.TestCase):
     def test_rebuild_session_from_exact_endpoint(self):
         import sqlite3
         from colab_cli.client import ListedAssignment, RuntimeProxyInfo
-        from .worker import restore_session
+        from ttsapi.compute.colab.worker import restore_session
 
         with (
             tempfile.TemporaryDirectory() as folder,
@@ -225,8 +228,8 @@ class WorkerTest(unittest.TestCase):
 
     def test_uncertain_worker_exit_status(self):
         from requests.exceptions import ReadTimeout
-        from . import worker
-        from .cli import AllocationUnavailable, ColabCLI
+        from ttsapi.compute.colab import worker
+        from ttsapi.compute.colab.cli import AllocationUnavailable, ColabCLI
         from subprocess import CompletedProcess
 
         name = "12345678123456781234567812345678"
@@ -266,7 +269,7 @@ class WorkerTest(unittest.TestCase):
         import threading
         import jupyter_kernel_client.wsclient as wsclient
         import colab_cli.runtime as colab_runtime
-        from . import worker
+        from ttsapi.compute.colab import worker
 
         worker.patch_kernel_client(bound_prelude=True)
         client = wsclient.KernelWebSocketClient("ws://127.0.0.1:1/channels", timeout=0.05)
@@ -303,7 +306,7 @@ class WorkerTest(unittest.TestCase):
 
     def test_restart_kernel_http_only_and_clears_gone(self):
         from colab_cli.state import SessionState
-        from .worker import restart_kernel
+        from ttsapi.compute.colab.worker import restart_kernel
 
         for has_kernel in (True, False):
             with self.subTest(has_kernel=has_kernel):
@@ -337,7 +340,7 @@ class WorkerTest(unittest.TestCase):
         import colab_cli.runtime as colab_runtime
         import jupyter_kernel_client.wsclient as wsclient
         from colab_cli.state import SessionState
-        from . import worker
+        from ttsapi.compute.colab import worker
 
         worker.patch_kernel_client(bound_prelude=True)
         events = []

@@ -175,9 +175,9 @@ def test_reinstall_keeps_old_token_until_new_service_beats(ctl):
 
 
 def test_tailscale_invite(ctl, monkeypatch):
-    monkeypatch.setattr(pair, "tailscale_host", lambda: "studio-host.tail0000.ts.net")
+    monkeypatch.setattr(pair, "tailscale_host", lambda: "studio-host.example.ts.net")
     inv = ctl.post("/compute/invites", json=dict(network="tailscale")).json()
-    assert inv["host"] == "studio-host.tail0000.ts.net" and "http://studio-host.tail0000.ts.net:" in inv["commands"]["unix"]
+    assert inv["host"] == "studio-host.example.ts.net" and "http://studio-host.example.ts.net:" in inv["commands"]["unix"]
 
     def missing():
         raise pair.TailscaleUnavailable("这台机器没装 Tailscale")

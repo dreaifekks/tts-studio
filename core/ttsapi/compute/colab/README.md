@@ -104,6 +104,6 @@ job/            job.json、timeline.jsonl、gateway.out、各脚本日志、summ
 
 ## 验证
 
-- core 解释器运行 `python -m pytest -q ttsapi/compute/colab/test_colab.py tests/unit/test_colab_jobs.py`，VM 脚本的本机模拟 `python -m pytest -q tests/colab_sim`（占 127.0.0.1:9880）。
-- 锁定 CLI 解释器运行 `python -m unittest ttsapi.compute.colab.test_keyring`。这组测试使用临时目录和假系统钥匙串。
+- core 解释器运行 `python -m pytest -q tests/unit/test_colab_vm.py tests/unit/test_colab_login.py tests/unit/test_colab_accounts.py tests/unit/test_colab_jobs.py`，VM 脚本的本机模拟 `python -m pytest -q tests/colab_sim`（占 127.0.0.1:9880）。
+- 锁定 CLI 解释器运行 `python -m unittest tests/colab_keyring/test_keyring.py`。这组测试使用临时目录和假系统钥匙串。
 - 人工授权的 T4 冒烟入口为 `python -m ttsapi.compute.colab.smoke STATE_DIR CLI_PYTHON`。使用独立空账本；Linux 上可用 systemd 用户单元设置 6 分钟硬期限，ExecStopPost 用同一入口加 `--reap`。VM 上生成 150 MiB 随机文件，检查 3 片下载、两端 SHA-256、已释放 endpoint 的重复 release、服务端列表和账本。关机满 5 分钟后用同一账本运行 --reap，核对晚扣结果；一次 T4 冒烟预算 0.3 单元。

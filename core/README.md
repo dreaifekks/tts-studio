@@ -110,7 +110,7 @@ compute/bench/<machine>/<date>.json         算力测速
 在 `core/` 目录用包含 Core 依赖和 pytest 的 Python 运行以下命令。测试使用临时资料库、本地 Git 仓库和模拟 Colab；模拟 gateway 使用回环端口 9880，运行前确保该端口可用。
 
 ```sh
-python -m pytest tests/unit ttsapi/compute/colab/test_colab.py tests/colab_sim
+python -m pytest tests/unit tests/colab_sim
 ```
 
 从当前网关路由和模型重新导出 OpenAPI 快照。

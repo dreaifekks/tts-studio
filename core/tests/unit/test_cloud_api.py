@@ -10,7 +10,7 @@ from test_compute import AUTO, cand, l4, lan, mini
 from ttsapi import gateway, settings, version
 from ttsapi.compute import dispatch, registry, remote, scheduler
 from ttsapi.compute.colab import ColabPool
-from ttsapi.compute.colab.test_colab import LoginCLI, digest
+from colab_fakes import LoginCLI, digest
 from ttsapi.compute.scheduler import Task
 from ttsapi.models import ComputeChoice
 

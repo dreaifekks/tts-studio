@@ -281,7 +281,13 @@ def test_api_writes_checked_at_entry(client, lib):
     assert jobs.runs == before
     assert client.get("/models").status_code == 200
     from ttsapi import gateway
-    routes = {(m.lower(), r.path) for r in gateway.app.routes if hasattr(r, "dependant")
+    def _iter_routes(items):
+        for r in items:
+            yield r
+            nested = getattr(r, "routes", None) or getattr(getattr(r, "original_router", None), "routes", None)
+            if nested:
+                yield from _iter_routes(nested)
+    routes = {(m.lower(), r.path) for r in _iter_routes(gateway.app.routes) if hasattr(r, "dependant")
               for m in r.methods if any(d.call is gateway.owned for d in r.dependant.dependencies)}
     assert len(routes) == len(WRITES)
 

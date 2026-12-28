@@ -23,6 +23,7 @@ os.environ.update(
 (TMP / "data").mkdir()
 atexit.register(shutil.rmtree, TMP, ignore_errors=True)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
 def write_wav(path: Path, seconds: float):

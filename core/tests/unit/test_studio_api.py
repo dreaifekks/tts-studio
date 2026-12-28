@@ -738,3 +738,58 @@ def test_version_file_missing_here_409_before_any_job(api, carol, lib):
     r = api.post(f"/blind/{doc['id']}/generate")
     assert r.status_code == 409 and r.json()["code"] == "version_unavailable"
     assert (jobs.list_jobs()[0], set(jobs.runs)) == before
+
+
+def test_gateway_main_singleton_identity(tmp_path):
+    """Running `python -m ttsapi.gateway` must bind sys.modules['ttsapi.gateway'] to __main__
+    so route modules importing `ttsapi.gateway as gw` share the exact running instance."""
+    import os
+    import subprocess
+    import sys
+
+    probe = "import sys; gw = sys.modules['ttsapi.gateway']; from ttsapi.routes import system_library; assert sys.modules['__main__'] is gw and system_library.gw is gw; print('SINGLETON_OK')"
+    script = "\n".join([
+        "import runpy, uvicorn, socket",
+        f"uvicorn.Server.run = lambda self, sockets=None: exec({probe!r})",
+        "socket.socket.bind = lambda self, addr: None",
+        "socket.socket.setsockopt = lambda self, *a, **kw: None",
+        "try:",
+        "    runpy.run_module('ttsapi.gateway', run_name='__main__', alter_sys=True)",
+        "except SystemExit as e:",
+        "    assert e.code == 0, f'unexpected exit {e.code}'",
+    ])
+    env = dict(os.environ, TTSAPI_DATA_DIR=str(tmp_path), TTSAPI_INSTALL_PORT="0")
+    from pathlib import Path
+    core_dir = Path(__file__).resolve().parents[2]
+    r = subprocess.run([sys.executable, "-c", script], cwd=core_dir, env=env, capture_output=True, text=True)
+    assert r.returncode == 0, f"stdout={r.stdout!r} stderr={r.stderr!r}"
+    assert "SINGLETON_OK" in r.stdout
+
+
+def test_system_update_signals_gateway_restart(monkeypatch):
+    """Successful fast-forward /system/update sets gw.restarting and schedules gw.server.should_exit."""
+    import asyncio
+    import httpx
+    from types import SimpleNamespace
+    from ttsapi import gateway, jobs, version
+
+    fake_server = SimpleNamespace(should_exit=False)
+    monkeypatch.setattr(jobs, "closed", None)
+    monkeypatch.setattr(jobs, "runs", {})
+    monkeypatch.setattr(gateway, "restarting", False)
+    monkeypatch.setattr(gateway, "server", fake_server)
+    monkeypatch.setattr(version, "fast_forward", lambda tag: True)
+
+    async def _run():
+        transport = httpx.ASGITransport(app=gateway.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            r = await client.post("/system/update", json={"tag": "v9.9.9"})
+            assert r.status_code == 202, r.text
+            assert r.json()["to"] == "9.9.9"
+            assert gateway.restarting is True
+            assert fake_server.should_exit is False
+            await asyncio.sleep(0.55)
+            assert fake_server.should_exit is True
+
+    asyncio.run(_run())
+

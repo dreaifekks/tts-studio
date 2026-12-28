@@ -274,3 +274,30 @@ def test_blind_created_on_this_controller_records_its_name(lib, monkeypatch, tmp
     assert registry.local_name() == settings.MACHINE_NAME
     registry.patch_device("local", name="studio-host")
     assert registry.local_name() == "studio-host"
+
+
+def test_blind_audio_transcode_media_types(lib, monkeypatch, tmp_path):
+    """Blind audio requests with format=mp3/flac must resolve gw.MEDIA[format] without NameError."""
+    from fastapi.testclient import TestClient
+    from ttsapi import gateway
+
+    settings.AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(settings, "COMPUTE_FILE", tmp_path / "compute.json")
+    doc = blind_doc(None)
+    q = doc["questions"][0]
+    q["audio"] = dict(A="20260101-000000-aaaa", B="20260101-000000-bbbb")
+    lib.put("blind/b-00000001.json", doc)
+    lib.put_bytes(f"blind/b-00000001/{q['audio']['A']}.wav", b"blind-A")
+    monkeypatch.setattr(gateway, "audio_bytes", lambda wav, fmt: f"fake-{fmt}".encode())
+
+    async def local(scope, receive, send):
+        await gateway.app(dict(scope, client=("127.0.0.1", 50000)) if scope["type"] == "http" else scope, receive, send)
+
+    api = TestClient(local)
+    side_a = "left" if q["left"] == "A" else "right"
+    for fmt, expected_ct in (("mp3", "audio/mpeg"), ("flac", "audio/flac")):
+        r = api.get(f"/blind/b-00000001/questions/q01/{side_a}", params={"format": fmt})
+        assert r.status_code == 200, r.text
+        assert r.headers["content-type"].startswith(expected_ct)
+        assert r.content == f"fake-{fmt}".encode()
+
