@@ -16,43 +16,44 @@ concurrency:
 
 jobs:
   check:
-    name: Web & Script Checks
+    name: Hygiene, Core & Web Checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Check shell script syntax
+
+      - name: Privacy, test-health & shell syntax gates
         run: |
           set -euo pipefail
-          for script in \
-            docker/entrypoint.sh \
-            core/scripts/gptsovits.sh \
-            core/scripts/install_linux.sh \
-            core/scripts/install_macos.sh \
-            core/scripts/install_control_macos.sh \
-            core/scripts/uninstall_control_macos.sh \
-            core/scripts/device/install.sh \
-            core/scripts/device/uninstall.sh \
-            core/scripts/macos/tts-api.sh \
-            mac/script/build_and_run.sh \
-            mac/script/install.sh \
-            mac/script/package_macos.sh \
-            mac/script/stamp-version.sh \
-            mac/script/update.sh \
-            mac/script/version.sh; do
-            bash -n "$script"
-          done
+          make check-privacy
+          make check-test-health
+          make check-shells
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            python3 scripts/check-attribution.py "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}"
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: core/requirements/test.txt
+
+      - name: Install Core test dependencies & run Core unit tests
+        run: |
+          python -m pip install --quiet -r core/requirements/test.txt
+          make PYTHON=python test-core
+
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Lint, test, and build Web UI
-        working-directory: web
+
+      - name: Verify OpenAPI sync, lint, test & build Web UI
         run: |
-          npm ci
-          npm run lint
-          npm run test:blind
-          npm run build
+          npm --prefix web ci
+          make PYTHON=python check-api-sync
+          make test-web
+          make build-web

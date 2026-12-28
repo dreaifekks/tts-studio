@@ -148,16 +148,20 @@ npm run dev          # 本地开发服务器 http://localhost:5173/ui/
 
 ## 测试
 
+架构优先级与开发契约见 [FOCUS.md](FOCUS.md)、[AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)。Web 支持离线零后端预览模式（`http://localhost:5173/ui/?preview=1`）。
+
 ```sh
-# Core 单元测试
-cd core && "$HOME/GPT-SoVITS/.venv/bin/python" -m pytest tests/unit ttsapi/compute/colab/test_colab.py tests/colab_sim
+# 一键运行全仓门禁（隐私/测试棘轮、脚本语法、OpenAPI 契约同步、Core 单测与 Web 检查构建）
+make check
 
-# Mac 单元测试
-cd mac && xcodebuild -project TTSStudio.xcodeproj -scheme TTSStudio -configuration Debug \
-  -derivedDataPath "$HOME/Library/Caches/TTSStudio/Tests.noindex" -destination "platform=macOS" test
+# Core 单元测试（无需安装 PyTorch / CUDA，仅需 core/requirements/test.txt）
+make test-core
 
-# Web 类型检查、Lint、单测与构建
-cd web && npm run typecheck && npm run lint && npm run test:blind && npm run build
+# Mac 单元测试（macOS + Xcode）
+make test-mac
+
+# Web 类型检查、零告警 Lint、离线单测与构建
+make test-web && make build-web
 ```
 
 ## 致谢与协议
