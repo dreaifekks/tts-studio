@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { ApiError, hooks, isAbort } from '../api/client.ts'
+import { ApiError, hooks, isAbort, isPreviewMode } from '../api/client.ts'
 import type { AudioFormat, CandidatesParams } from '../api/types.ts'
 import { player } from '../audio.ts'
 import { errMessage, preferredEngine } from './engines.ts'
@@ -46,7 +46,11 @@ export function locationState(): {
   return { page, characterTab: 'versions', settingsTab: 'compute', generateRightTab: 'candidates' }
 }
 
-const hasStorage = () => typeof localStorage !== 'undefined'
+const hasStorage = () =>
+  !isPreviewMode()
+  && typeof localStorage !== 'undefined'
+  && typeof localStorage.getItem === 'function'
+  && typeof localStorage.setItem === 'function'
 
 export const load = <T,>(key: string, fallback: T): T => {
   if (!hasStorage()) return fallback

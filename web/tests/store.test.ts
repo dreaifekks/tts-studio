@@ -12,6 +12,15 @@ import {
   trainableComputeEngines,
 } from '../src/store/engines.ts'
 import { applyPrefsToParams, synthParamsFromPrefs } from '../src/store/prefs.ts'
+import {
+  load,
+  loadString,
+  save,
+  saveString,
+  setDefaultCandidates,
+  setTagShortcuts,
+  useStore,
+} from '../src/store/state.ts'
 import { lineInput, lineMatches, synthesisKey } from '../src/store/works.ts'
 import { DEFAULT_SYNTH_PARAMS, emptyVersions } from '../src/store/types.ts'
 import type { AudioItem, CandidatesParams, CharacterPrefs, ComputeDevice, EngineInfo, WorkLine } from '../src/api/types.ts'
@@ -191,4 +200,96 @@ test('works helpers lineInput, lineMatches, synthesisKey, and emptyVersions', ()
   assert.equal(synthesisKey(line), synthesisKey({ ...line, pause_after: 2.0, id: 'line-9' }))
   assert.notEqual(synthesisKey(line), synthesisKey({ ...line, speed: 1.2 }))
   assert.deepEqual(emptyVersions(), { character: '', rows: [], selectedID: null, loading: false, message: null })
+})
+
+function patchGlobal(name: 'window' | 'localStorage', value: unknown): () => void {
+  const desc = Object.getOwnPropertyDescriptor(globalThis, name)
+  Object.defineProperty(globalThis, name, {
+    value,
+    configurable: true,
+    writable: true,
+  })
+  return () => {
+    if (desc) Object.defineProperty(globalThis, name, desc)
+    else delete (globalThis as Record<string, unknown>)[name]
+  }
+}
+
+function memoryStorage(initial: Record<string, string> = {}) {
+  const map = new Map<string, string>(Object.entries(initial))
+  const storage = {
+    get length() { return map.size },
+    key: (index: number) => [...map.keys()][index] ?? null,
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => { map.set(key, String(value)) },
+    removeItem: (key: string) => { map.delete(key) },
+    clear: () => { map.clear() },
+  } as Storage
+  return { storage, map }
+}
+
+test('storage helpers handle Node 25+ broken localStorage stub without throwing', (t) => {
+  const restoreWindow = patchGlobal('window', { location: { search: '' } } as unknown as Window & typeof globalThis)
+  const restoreStorage = patchGlobal('localStorage', {} as Storage)
+  t.after(() => {
+    restoreStorage()
+    restoreWindow()
+  })
+
+  assert.deepEqual(load('sort:works', { sort: 'created', order: 'desc' }), { sort: 'created', order: 'desc' })
+  assert.equal(loadString('tagKeys', '123'), '123')
+  assert.doesNotThrow(() => save('pref:defaultCandidates', 8))
+  assert.doesNotThrow(() => saveString('tagKeys', 'qwe'))
+})
+
+test('preview mode isolates localStorage reads and writes while normal mode persists', (t) => {
+  const prevState = useStore.getState()
+  const { storage, map } = memoryStorage({
+    'pref:defaultCandidates': '12',
+    tagKeys: 'prod-keys',
+    tagNames: 'prod-names',
+    'sort:works': JSON.stringify({ sort: 'name', order: 'asc' }),
+  })
+  const restoreStorage = patchGlobal('localStorage', storage)
+  const restoreWindow = patchGlobal(
+    'window',
+    { location: { search: '?preview=1' } } as unknown as Window & typeof globalThis,
+  )
+  t.after(() => {
+    useStore.setState(prevState)
+    restoreWindow()
+    restoreStorage()
+  })
+
+  // Preview mode: ignore stored production values and never overwrite localStorage
+  assert.equal(load('pref:defaultCandidates', 6), 6)
+  assert.deepEqual(load('sort:works', { sort: 'created', order: 'desc' }), { sort: 'created', order: 'desc' })
+  assert.equal(loadString('tagKeys', 'default-keys'), 'default-keys')
+
+  save('sort:works', { sort: 'updated', order: 'desc' })
+  saveString('tagKeys', 'preview-keys')
+  setDefaultCandidates(9)
+  setTagShortcuts('preview-k', 'preview-n')
+
+  assert.equal(useStore.getState().defaultCandidates, 9)
+  assert.equal(useStore.getState().tagKeys, 'preview-k')
+  assert.equal(map.get('pref:defaultCandidates'), '12')
+  assert.equal(map.get('tagKeys'), 'prod-keys')
+  assert.equal(map.get('tagNames'), 'prod-names')
+  assert.equal(map.get('sort:works'), JSON.stringify({ sort: 'name', order: 'asc' }))
+
+  // Normal mode: reads and writes persist to localStorage
+  patchGlobal('window', { location: { search: '' } } as unknown as Window & typeof globalThis)
+  assert.equal(load('pref:defaultCandidates', 6), 12)
+  assert.equal(loadString('tagKeys', 'default-keys'), 'prod-keys')
+
+  save('sort:works', { sort: 'updated', order: 'desc' })
+  saveString('tagKeys', 'saved-keys')
+  setDefaultCandidates(8)
+  setTagShortcuts('k1', 'n1')
+
+  assert.equal(map.get('sort:works'), JSON.stringify({ sort: 'updated', order: 'desc' }))
+  assert.equal(map.get('pref:defaultCandidates'), '8')
+  assert.equal(map.get('tagKeys'), 'k1')
+  assert.equal(map.get('tagNames'), 'n1')
 })

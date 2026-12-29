@@ -8,6 +8,7 @@ import logging
 import os
 import shlex
 import shutil
+import socket
 import subprocess
 import tarfile
 import time
@@ -659,7 +660,26 @@ def test_regenerate_while_manual_pairing(ctl):
     assert ctl.post("/devices/pair", json=join_body(old["code"])).status_code == 403
 
 
-def test_join_when_controller_name_does_not_resolve(device, capsys):
+def test_join_when_controller_name_does_not_resolve(device, monkeypatch, capsys):
     """主控的名字解析不了（选不出网卡）：照样退回手动填（3），连接地址给 mDNS 名。"""
+    class _UnresolvableSocket:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def connect(self, addr):
+            raise socket.gaierror(socket.EAI_NONAME, "Name or service not known")
+
+    def unexpected_post(*args, **kwargs):
+        raise AssertionError("httpx.post should not be called when DNS resolution fails")
+
+    monkeypatch.setattr(pair.socket, "socket", _UnresolvableSocket)
+    monkeypatch.setattr(pair.httpx, "post", unexpected_post)
     assert pair.main(["join", "http://no-such-controller.invalid:9881", "7Q4-K9M"]) == 3
-    assert f"连接地址：http://{pair.mdns_host()}:{settings.PORT}" in capsys.readouterr().out and pair.pending()
+    out = capsys.readouterr().out
+    assert f"连接地址：http://{pair.mdns_host()}:{settings.PORT}" in out and pair.pending()

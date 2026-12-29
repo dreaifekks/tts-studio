@@ -12,7 +12,17 @@ cd "$ROOT_DIR"
 
 PYTHON_BIN="${PYTHON:-python3}"
 
-PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$ROOT_DIR/core" "$PYTHON_BIN" - <<'PY'
+TMP_DATA="$(mktemp -d "${TMPDIR:-/tmp}/tts-api-sync.XXXXXX")"
+TMP_DTS=""
+cleanup() {
+  rm -rf "$TMP_DATA"
+  if [[ -n "$TMP_DTS" ]]; then
+    rm -f "$TMP_DTS"
+  fi
+}
+trap cleanup EXIT
+
+TTSAPI_DATA_DIR="$TMP_DATA" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$ROOT_DIR/core" "$PYTHON_BIN" - <<'PY'
 import copy
 import json
 import sys
@@ -28,9 +38,9 @@ def normalize_node(node):
         out = {k: normalize_node(v) for k, v in node.items()}
         if out.get("type") == "object" and out.get("additionalProperties") is True and "properties" not in out:
             out.pop("additionalProperties", None)
-        if out.get("type") == "string" and out.get("contentMediaType") == "application/octet-stream" and "format" not in out:
+        if out.get("type") == "string" and out.get("contentMediaType") == "application/octet-stream":
             out.pop("contentMediaType", None)
-            out["format"] = "binary"
+            out.setdefault("format", "binary")
         return out
     if isinstance(node, list):
         return [normalize_node(item) for item in node]
@@ -100,7 +110,6 @@ if [[ ! -x "$OPENAPI_TS" ]]; then
 fi
 
 TMP_DTS="$(mktemp "${TMPDIR:-/tmp}/tts-schema.XXXXXX.d.ts")"
-trap 'rm -f "$TMP_DTS"' EXIT
 "$OPENAPI_TS" "$ROOT_DIR/api/openapi.json" -o "$TMP_DTS" >/dev/null
 if ! cmp -s "$ROOT_DIR/web/src/api/schema.d.ts" "$TMP_DTS"; then
   echo "OPENAPI SYNC CHECK FAILED: web/src/api/schema.d.ts is out of date; run 'make gen-api'." >&2
